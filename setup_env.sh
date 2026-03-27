@@ -2,7 +2,7 @@
 
 # Ustawienie zmiennych środowiskowych
 export PROJECT_ID=$(gcloud config get-value project)
-export REGION="europe-west1"
+export REGION="asia-southeast1"
 export EMBEDDING_SERVICE="embedding-gemma"
 export LLM_SERVICE="bielik"
 export BIGQUERY_DATASET="rag_dataset"

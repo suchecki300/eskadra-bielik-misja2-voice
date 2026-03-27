@@ -11,6 +11,6 @@ curl -X POST "$LLM_SERVICE_URL/api/chat" \
     -H "Content-Type: application/json" \
     -d '{
         "model": "SpeakLeash/bielik-4.5b-v3.0-instruct:Q8_0",
-        "messages": [{ "role": "user", "content": "Jak często powinien być mierzony poziom chloru w basenie?" }],
+        "messages": [{ "role": "user", "content": "Jak często powinien być mierzony poziom cukru w basenie?" }],
         "stream": false
     }'

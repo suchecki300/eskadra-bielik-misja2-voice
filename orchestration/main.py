@@ -4,11 +4,19 @@ import io
 import requests
 from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 import google.auth.transport.requests
 import google.oauth2.id_token
 from google.cloud import bigquery
+from google.cloud import speech_v1 as speech
+from google.cloud import texttospeech_v1 as tts
+ 
+ 
+# --- model requesta do TTS ---
+class TTSRequest(BaseModel):
+    text: str
+ 
 
 app = FastAPI(title="RAG API (Bielik & EmbeddingGemma)")
 
@@ -200,3 +208,73 @@ async def ask_direct(request_data: AskRequest):
     return {
         "answer": answer
     }
+
+
+# ─── STT: Speech-to-Text ─────────────────────────────────
+@app.post("/stt")
+async def speech_to_text(file: UploadFile = File(...)):
+    """
+    Przyjmuje plik audio (webm/wav/mp3) z przeglądarki,
+    wysyła do Google Cloud Speech-to-Text,
+    zwraca rozpoznany tekst.
+    """
+    audio_bytes = await file.read()
+ 
+    client = speech.SpeechClient()
+ 
+    audio = speech.RecognitionAudio(content=audio_bytes)
+    config = speech.RecognitionConfig(
+        encoding=speech.RecognitionConfig.AudioEncoding.WEBM_OPUS,
+        sample_rate_hertz=48000,
+        language_code="pl-PL",
+        # opcjonalnie: lepsze rozpoznawanie
+        model="latest_long",
+        enable_automatic_punctuation=True,
+    )
+ 
+    response = client.recognize(config=config, audio=audio)
+ 
+    transcript = ""
+    for result in response.results:
+        transcript += result.alternatives[0].transcript + " "
+ 
+    return {"text": transcript.strip()}
+ 
+ 
+# ─── TTS: Text-to-Speech ─────────────────────────────────
+@app.post("/tts")
+async def text_to_speech(request: TTSRequest):
+    """
+    Przyjmuje tekst, wysyła do Google Cloud TTS,
+    zwraca audio MP3.
+    """
+    client = tts.TextToSpeechClient()
+ 
+    synthesis_input = tts.SynthesisInput(text=request.text)
+ 
+    # Polski głos Neural2 — naturalnie brzmiący
+    voice = tts.VoiceSelectionParams(
+        language_code="pl-PL",
+        name="pl-PL-Wavenet-B",       # kobieta: pl-PL-Wavenet-A / -E, mężczyzna: -B / -D
+        ssml_gender=tts.SsmlVoiceGender.MALE,
+    )
+ 
+    audio_config = tts.AudioConfig(
+        audio_encoding=tts.AudioEncoding.MP3,
+        speaking_rate=1.0,     # 0.5 – 2.0
+        pitch=0.0,             # -20.0 – 20.0
+    )
+ 
+    response = client.synthesize_speech(
+        input=synthesis_input,
+        voice=voice,
+        audio_config=audio_config,
+    )
+ 
+    return Response(
+        content=response.audio_content,
+        media_type="audio/mpeg",
+        headers={"Content-Disposition": "inline; filename=response.mp3"},
+    )
+ 
+ 
